@@ -1,0 +1,7 @@
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+test/zip2test/
+test/skills2test/
+test/real/

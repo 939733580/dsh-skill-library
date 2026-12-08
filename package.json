@@ -1,0 +1,53 @@
+{
+  "name": "dsh-skill-library",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Skill library for DSH: group, search and edit SKILL.md files, toggle model/user invocation, import from files/ZIP/folder/Git, restore from trash, and invoke any skill with @ in the composer.",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "skill",
+    "skills",
+    "library",
+    "workbench"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/939733580/dsh-skill-library.git"
+  },
+  "homepage": "https://github.com/939733580/dsh-skill-library#readme",
+  "bugs": {
+    "url": "https://github.com/939733580/dsh-skill-library/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "src/**/*.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  }
+}

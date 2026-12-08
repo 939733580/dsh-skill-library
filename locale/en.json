@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Skills",
+    "description": "Manage the local skill library: group, search, edit SKILL.md, toggle model/user invocation, import from files, ZIP, Git or a local folder, and recover deleted skills from the trash."
+  }
+}

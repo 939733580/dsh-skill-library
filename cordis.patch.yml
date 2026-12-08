@@ -1,0 +1,6 @@
+# dsh-skill-library —— 技能库管理插件。
+# 作为 bundle 合入 profile 时插入一行 Host 插件；页面出现在侧边栏「工作台」分组。
+- insert:
+    - id: skill-library
+      name: 'dsh-skill-library'
+      config: {}
