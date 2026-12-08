@@ -6,6 +6,10 @@
 
 ![技能管理页面](assets/screenshot-1.png)
 
+| 技能编辑页 | 输入框 `@` 技能 |
+| --- | --- |
+| ![技能编辑页](assets/screenshot-2.png) | ![输入框 @ 技能](assets/screenshot-3.png) |
+
 ## 能力
 
 侧边栏「工作台」里的 **技能管理** 页面（`sidebar.panellist`，顺序 9；页面在 `main`），四个页签：
