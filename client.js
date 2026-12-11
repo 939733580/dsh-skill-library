@@ -1295,13 +1295,26 @@ window.__ModuleLoader__.load({
       const skills = useMemo(() => {
         const list = (board && board.skills) || []
         const q = query.trim().toLowerCase()
-        return list.filter((skill) => {
+        const filtered = list.filter((skill) => {
           if (categoryFilter === '__none' && skill.category) return false
           if (categoryFilter !== '__all' && categoryFilter !== '__none' && skill.category !== categoryFilter) return false
-          if (q.length === 0) return true
-          const haystack = `${skill.name} ${skill.description || ''} ${(skill.tags || []).join(' ')}`.toLowerCase()
-          return haystack.includes(q)
+          return true
         })
+        if (q.length === 0) return filtered
+        // Relevance ranking: exact name > name prefix > name substring > other text.
+        const scored = []
+        for (const skill of filtered) {
+          const name = String(skill.name || '').toLowerCase()
+          const haystack = `${name} ${String(skill.description || '').toLowerCase()} ${((skill.tags || []).join(' ')).toLowerCase()}`
+          if (!haystack.includes(q)) continue
+          let rank = 3
+          if (name === q) rank = 0
+          else if (name.startsWith(q)) rank = 1
+          else if (name.includes(q)) rank = 2
+          scored.push({ skill, rank })
+        }
+        scored.sort((a, b) => a.rank - b.rank || String(a.skill.name || '').localeCompare(String(b.skill.name || '')))
+        return scored.map(({ skill }) => skill)
       }, [board, query, categoryFilter])
 
       const selectedSkill = useMemo(() => {
@@ -1490,11 +1503,22 @@ window.__ModuleLoader__.load({
     function skillMentions(rows, query) {
       const needle = String(query || '').trim().toLowerCase()
       const matches = []
+      const seen = new Set()
       for (const row of rows) {
+        const name = String(row.name || '').toLowerCase()
         const haystack = [row.name, row.description, row.category, ...row.tags].join('\n').toLowerCase()
-        const at = needle === '' ? 0 : haystack.indexOf(needle)
-        if (needle !== '' && at < 0) continue
-        const rank = needle !== '' && row.name.toLowerCase().startsWith(needle) ? -1 : at
+        // Tiered relevance: exact name > name prefix > name substring > any text.
+        let rank
+        if (needle === '') rank = 0
+        else if (name === needle) rank = 0
+        else if (name.startsWith(needle)) rank = 1
+        else if (name.includes(needle)) rank = 2
+        else if (haystack.includes(needle)) rank = 3
+        else continue
+        // Duplicate display names (double-imported skills) would show twice.
+        const key = name || haystack.slice(0, 40)
+        if (seen.has(key)) continue
+        seen.add(key)
         matches.push({ row, rank })
       }
       matches.sort((a, b) => a.rank - b.rank || a.row.name.localeCompare(b.row.name))

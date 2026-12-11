@@ -114,7 +114,6 @@ export async function scanSkills({ skillsDir, state, stats = {} }) {
   }
   const skills = []
   const errors = []
-  entries.sort((a, b) => a.name.localeCompare(b.name))
   for (const entry of entries) {
     if (!entry.isDirectory()) continue
     if (entry.name.startsWith('.') || SKIP_DIRS.has(entry.name)) continue
@@ -126,6 +125,13 @@ export async function scanSkills({ skillsDir, state, stats = {} }) {
       errors.push({ name: entry.name, message: String(error?.message ?? error) })
     }
   }
+  // Order by the DISPLAY name (frontmatter `name`, falling back to the directory
+  // name) so the list matches what the user reads. Sorting by directory name made
+  // entries look scrambled whenever the two differed (e.g. skills-*-master-<hash>).
+  skills.sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), 'en', { sensitivity: 'base' })
+    || String(a.dirName || '').localeCompare(String(b.dirName || '')),
+  )
   return { skills, skillsDir, errors }
 }
 
