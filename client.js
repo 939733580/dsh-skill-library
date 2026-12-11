@@ -821,13 +821,18 @@ window.__ModuleLoader__.load({
         setFiles(out)
         setPlan(null)
         setResult(null)
+        setError('')
+        // Auto-preview so the commit button lights up right after picking;
+        // the explicit 预览 button stays for re-checking.
+        if (out.length > 0) await doPreview(out)
       }
 
-      const bodyOf = () => {
+      const bodyOf = (fileList) => {
         if (kind === 'git') return { url: gitUrl.trim(), source: 'git', label: gitUrl.trim() }
         if (kind === 'path') return { path: folderPath.trim(), source: 'folder' }
+        const list = fileList ?? files
         return {
-          files: files.map((file) => ({ path: file.path, contentBase64: file.contentBase64 })),
+          files: list.map((file) => ({ path: file.path, contentBase64: file.contentBase64 })),
           source: kind === 'zip' ? 'zip' : 'upload',
         }
       }
@@ -836,12 +841,12 @@ window.__ModuleLoader__.load({
         : kind === 'path' ? folderPath.trim().length > 0
           : files.length > 0
 
-      const doPreview = async () => {
+      const doPreview = async (fileList) => {
         setBusy('preview')
         setError('')
         setResult(null)
         try {
-          const payload = await post('/import/preview', bodyOf())
+          const payload = await post('/import/preview', bodyOf(fileList))
           setPlan(payload.candidates || [])
           const next = {}
           for (const item of payload.candidates || []) next[item.name] = 'skip'
@@ -934,7 +939,7 @@ window.__ModuleLoader__.load({
           : null,
 
         h('div', { style: { display: 'flex', gap: '8px' } },
-          h(Btn, { onClick: doPreview, disabled: !ready || busy !== '' }, busy === 'preview' ? t('previewing') : t('preview')),
+          h(Btn, { onClick: () => doPreview(), disabled: !ready || busy !== '' }, busy === 'preview' ? t('previewing') : t('preview')),
           h(Btn, { kind: 'primary', onClick: doCommit, disabled: plan === null || busy !== '' }, busy === 'commit' ? t('importing') : t('commitImport')),
         ),
 

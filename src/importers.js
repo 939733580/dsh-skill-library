@@ -44,7 +44,7 @@ export function decodeBase64(base64, cap = MAX_UPLOAD_BYTES) {
  */
 export function readZip(buffer) {
   const eocd = findEocd(buffer)
-  if (!eocd) throw Object.assign(new Error('not-a-zip'), { code: 'not-a-zip' })
+  if (eocd < 0) throw Object.assign(new Error('not-a-zip'), { code: 'not-a-zip' })
   const total = buffer.readUInt16LE(eocd + 10)
   let offset = buffer.readUInt32LE(eocd + 16)
   const files = new Map()

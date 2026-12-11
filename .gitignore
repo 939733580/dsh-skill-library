@@ -4,4 +4,5 @@ node_modules/
 Thumbs.db
 test/zip2test/
 test/skills2test/
-test/real/
+test/real/*.tgz
+

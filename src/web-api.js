@@ -35,6 +35,8 @@ import {
   readUploadedFiles,
   readGitRepo,
   readHostFolder,
+  readZip,
+  decodeBase64,
 } from './importers.js'
 import { newId } from './store.js'
 
@@ -374,6 +376,20 @@ export class SkillsManagerApi {
    */
   async candidatesFromBody(body) {
     if (Array.isArray(body.files) && body.files.length > 0) {
+      if (body.source === 'zip') {
+        // Decompress ZIP file(s) first, then group the contents.
+        // readZip() sanitizes inner paths (zip-slip safe), so keys are clean.
+        const fileMap = new Map()
+        for (const item of body.files) {
+          if (!item?.contentBase64) continue
+          const zipMap = readZip(decodeBase64(item.contentBase64))
+          for (const [zipRel, zipBuffer] of zipMap) {
+            fileMap.set(zipRel, zipBuffer)
+          }
+        }
+        if (fileMap.size === 0) throw Object.assign(new Error('empty-payload'), { code: 'empty-payload' })
+        return groupCandidates(fileMap)
+      }
       const fileMap = readUploadedFiles(body.files)
       return groupCandidates(fileMap)
     }

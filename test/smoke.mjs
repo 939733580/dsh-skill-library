@@ -16,6 +16,7 @@ await mkdir(skillsRoot, { recursive: true })
 const mod = pathToFileURL('F:/soft/AI-Project/dsh/dsh-skills-manager/src/web-api.js').href
 const { SkillsManagerApi } = await import(mod)
 const { StateStore } = await import(pathToFileURL('F:/soft/AI-Project/dsh/dsh-skills-manager/src/store.js').href)
+const { buildZip } = await import(pathToFileURL('F:/soft/AI-Project/dsh/dsh-skills-manager/test/zip-build.mjs').href)
 
 const store = new StateStore({})
 const api = new SkillsManagerApi({ store, logger: console })
@@ -137,8 +138,12 @@ check('preview finds both candidates', preview.candidates.length === 2, preview.
 check('preview flags the existing name', byName.alpha && byName.alpha.conflict === 'exists', byName.alpha && byName.alpha.conflict)
 check('preview flags a fresh skill', byName.delta && byName.delta.conflict === 'none', byName.delta && byName.delta.conflict)
 
+const zipBuffer = buildZip(uploadFiles.map((item) => ({
+  name: item.path,
+  data: Buffer.from(item.contentBase64, 'base64'),
+})))
 const commit = await api.commitImport(post('/import/commit', {
-  files: uploadFiles,
+  files: [{ path: 'smoke.zip', contentBase64: zipBuffer.toString('base64') }],
   resolutions: { alpha: 'rename' },
   source: 'zip',
   label: 'smoke.zip',
