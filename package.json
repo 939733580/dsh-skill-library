@@ -1,6 +1,6 @@
 {
   "name": "dsh-skill-library",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Skill library for DSH: group, search and edit SKILL.md files, toggle model/user invocation, import from files/ZIP/folder/Git, restore from trash, and invoke any skill with @ in the composer.",
   "license": "MIT",

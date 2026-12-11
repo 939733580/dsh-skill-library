@@ -21,7 +21,7 @@ import { gunzipSync, inflateRawSync } from 'node:zlib'
 import { get as httpsGet } from 'node:https'
 
 import { findSkillDirs, safeJoin, validateSkillName } from './library.js'
-import { parseFrontmatter, getString } from './frontmatter.js'
+import { parseFrontmatter, getString, setString, serializeFrontmatter } from './frontmatter.js'
 
 const MAX_UPLOAD_BYTES = 200 * 1024 * 1024 // decoded payload cap
 const MAX_ZIP_ENTRIES = 5000
@@ -154,6 +154,11 @@ export function readTarGz(buffer) {
  * A candidate = directory containing SKILL.md (deepest wins per subtree);
  * a SKILL.md at the map root makes the whole map one candidate named ""
  * (resolved from frontmatter by the caller).
+ *
+ * When no SKILL.md exists anywhere, loose .md files are accepted as standalone
+ * skills (single-file import): each becomes its own candidate named after the
+ * file (frontmatter `name` wins), with missing frontmatter synthesized so the
+ * host registry recognizes it right away.
  */
 export function groupCandidates(fileMap) {
   const skillDirs = new Map() // dirPrefix ('' allowed) → {name hint, files}
@@ -180,7 +185,7 @@ export function groupCandidates(fileMap) {
     candidates.push({ hint, files })
   }
   if (candidates.length === 0) {
-    throw Object.assign(new Error('no-skill-md'), { code: 'no-skill-md' })
+    return singleMarkdownCandidates(fileMap)
   }
   // Candidate name: frontmatter `name` when readable, else directory hint.
   for (const candidate of candidates) {
@@ -189,6 +194,76 @@ export function groupCandidates(fileMap) {
     candidate.name = fmName && fmName.length > 0 ? fmName : candidate.hint
   }
   return candidates
+}
+
+const MD_EXTENSION = /\.(md|markdown)$/i
+
+/** True when the relative path looks like a standalone markdown file. */
+function isMarkdownRel(rel) {
+  return MD_EXTENSION.test(String(rel ?? ''))
+}
+
+/**
+ * Fallback grouping for maps without any SKILL.md: every loose .md file becomes
+ * one standalone skill candidate. Frontmatter `name`/`description` are filled
+ * in when missing (description from the first meaningful body line) so the
+ * imported skill is registry-valid immediately; existing frontmatter is never
+ * reformatted beyond adding the missing keys.
+ */
+function singleMarkdownCandidates(fileMap) {
+  const candidates = []
+  for (const [rel, buffer] of fileMap) {
+    if (!isMarkdownRel(rel)) continue
+    const hint = basename(rel).replace(MD_EXTENSION, '')
+    if (hint.length === 0) continue // e.g. a file literally named ".md"
+    const text = buffer.toString('utf8')
+    const parsed = parseFrontmatter(text)
+    const synthesized = !parsed.found
+    const items = synthesized ? [] : parsed.items
+    const name = parsed.found ? getString(items, 'name') : undefined
+    const description = parsed.found ? getString(items, 'description') : undefined
+    let patched = false
+    if (!name || name.length === 0) {
+      setString(items, 'name', hint)
+      patched = true
+    }
+    if (!description || description.length === 0) {
+      setString(items, 'description', summarizeBody(parsed.body) || hint)
+      patched = true
+    }
+    const content = synthesized || patched
+      ? Buffer.from(serializeFrontmatter(items, parsed.body), 'utf8')
+      : buffer
+    candidates.push({ hint, name: (name && name.length > 0 ? name : hint), files: new Map([['SKILL.md', content]]) })
+  }
+  if (candidates.length === 0) {
+    throw Object.assign(new Error('no-skill-md'), { code: 'no-skill-md' })
+  }
+  return candidates
+}
+
+/**
+ * Best-effort one-line description from the markdown body. Prefers the first
+ * real paragraph (a non-heading, non-empty line); falls back to the first
+ * heading when the file has no body text. Markdown markers are stripped and
+ * the result is capped at 160 chars.
+ */
+function summarizeBody(body) {
+  let heading = ''
+  for (const line of String(body ?? '').split('\n')) {
+    const trimmed = line.trim()
+    if (trimmed.length === 0) continue
+    const isHeading = /^#{1,6}\s/.test(trimmed)
+    const text = trimmed.replace(/^\s*(?:#{1,6}\s*|[-*+]\s+|\d+[.)]\s*|>\s*)?/, '').trim()
+    if (text.length === 0) continue
+    if (!isHeading) return capDesc(text) // first paragraph wins
+    if (!heading) heading = text
+  }
+  return capDesc(heading)
+}
+
+function capDesc(text) {
+  return text.length > 160 ? `${text.slice(0, 157)}...` : text
 }
 
 /* ─────────────────────────── source readers ─────────────────────────── */
@@ -205,7 +280,7 @@ export function readUploadedFiles(files) {
   return map
 }
 
-/** Read a host folder: find skill dirs (root + one level) and slurp files. */
+/** Read a host folder (or a single .md file): find skill dirs and slurp files. */
 export async function readHostFolder(folderPath) {
   const root = resolve(String(folderPath ?? ''))
   let stat
@@ -214,7 +289,14 @@ export async function readHostFolder(folderPath) {
   } catch {
     throw Object.assign(new Error('folder-not-found'), { code: 'folder-not-found' })
   }
-  if (!stat.isDirectory()) throw Object.assign(new Error('not-a-folder'), { code: 'not-a-folder' })
+  if (!stat.isDirectory()) {
+    // A single markdown file is a valid import source, same as the upload channel.
+    if (stat.isFile() && isMarkdownRel(root)) {
+      const buffer = await fs.readFile(root)
+      return singleMarkdownCandidates(new Map([[basename(root), buffer]]))
+    }
+    throw Object.assign(new Error('not-a-folder'), { code: 'not-a-folder' })
+  }
   const dirs = await findSkillDirs(root, 1)
   if (dirs.length === 0) throw Object.assign(new Error('no-skill-md'), { code: 'no-skill-md' })
   const candidates = []

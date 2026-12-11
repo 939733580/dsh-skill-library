@@ -150,6 +150,37 @@ check('rename rewrote the frontmatter name', alpha2.includes('name: alpha-2'), a
 board = await api.snapshot()
 check('imported skill carries its origin', board.skills.some((s) => s.name === 'delta' && s.origin && s.origin.kind === 'zip'), board.skills.find((s) => s.name === 'delta')?.origin)
 
+// ------------------------------------------------- single loose .md import
+const soloFiles = [
+  { path: 'my-solo-skill.md', contentBase64: Buffer.from('# Solo Skill\n\nA standalone markdown skill file.\n').toString('base64') },
+  { path: 'readme.txt', contentBase64: Buffer.from('not a skill\n').toString('base64') },
+]
+const soloPreview = await api.previewImport(post('/import/preview', { files: soloFiles }))
+check('single .md file becomes a candidate', soloPreview.candidates.length === 1 && soloPreview.candidates[0].name === 'my-solo-skill', soloPreview.candidates.map((c) => c.name))
+const soloCommit = await api.commitImport(post('/import/commit', { files: soloFiles }))
+check('single .md file imports', soloCommit.imported.includes('my-solo-skill'), soloCommit)
+const soloText = await readFile(join(skillsRoot, 'my-solo-skill', 'SKILL.md'), 'utf8')
+check('frontmatter synthesized with name+description', /name:\s*my-solo-skill/.test(soloText) && /description:\s*A standalone markdown skill file\./.test(soloText), soloText.slice(0, 240))
+check('original body preserved', soloText.includes('# Solo Skill'), soloText.slice(0, 240))
+
+const fmNameFiles = [
+  { path: 'named.md', contentBase64: Buffer.from('---\nname: fancy-name\ndescription: From frontmatter\n---\n\nBody.\n').toString('base64') },
+]
+const fmPreview = await api.previewImport(post('/import/preview', { files: fmNameFiles }))
+check('frontmatter name wins over filename', fmPreview.candidates.length === 1 && fmPreview.candidates[0].name === 'fancy-name', fmPreview.candidates.map((c) => c.name))
+
+await expectError(
+  'non-md upload still rejected',
+  api.previewImport(post('/import/preview', { files: [{ path: 'x.txt', contentBase64: Buffer.from('hi').toString('base64') }] })),
+  'no-skill-md',
+)
+
+const soloPathFile = join(root, 'path-solo.md')
+await writeFile(soloPathFile, '# Path Solo\n\nVia host path.\n')
+const pathPreview = await api.previewImport(post('/import/preview', { path: soloPathFile }))
+check('host path accepts a single .md file', pathPreview.candidates.length === 1 && pathPreview.candidates[0].name === 'path-solo', pathPreview.candidates.map((c) => c.name))
+await expectError('host path rejects a non-md file', api.previewImport(post('/import/preview', { path: join(skillsRoot, 'delta', 'scripts', 'run.js') })), 'not-a-folder')
+
 // ------------------------------------------------------------------ rename
 await api.renameSkillRoute(post('/skill/rename', { name: 'delta', newName: 'delta-renamed' }))
 board = await api.snapshot()

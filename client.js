@@ -913,7 +913,7 @@ window.__ModuleLoader__.load({
                 files.length > 0 ? h(Chip, null, `${t('picked')} ${files.length}`) : null,
                 files.length > 0 ? h(Btn, { onClick: () => { setFiles([]); setPlan(null) } }, t('clear')) : null,
               ),
-              h('div', { style: S.fieldHint }, kind === 'zip' ? 'SKILL.md / README.md 等' : 'SKILL.md 及其引用文件'),
+              h('div', { style: S.fieldHint }, kind === 'zip' ? '含 SKILL.md 或 .md 文件的压缩包' : 'SKILL.md、技能目录，或单个 .md 文件'),
             )
           : null,
 
